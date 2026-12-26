@@ -14,9 +14,29 @@ export function normalizeApiBaseUrl(rawUrl) {
 
 const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_URL);
 
-export const WS_BASE_URL =
-  import.meta.env.VITE_WS_URL ||
-  `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
+/**
+ * Ensures the WebSocket URL uses ws:// or wss:// and always ends with `/ws`.
+ * If VITE_WS_URL is omitted when VITE_API_URL points at a remote backend origin,
+ * derives the WebSocket endpoint from API_BASE_URL instead of the Vercel origin.
+ */
+export function normalizeWsBaseUrl(rawWsUrl, apiBaseUrl = '/api') {
+  const cleanedWs = String(rawWsUrl || '').trim().replace(/\/+$/, '');
+  if (cleanedWs) {
+    const withWsScheme = cleanedWs
+      .replace(/^https:\/\//i, 'wss://')
+      .replace(/^http:\/\//i, 'ws://');
+    return withWsScheme.endsWith('/ws') ? withWsScheme : `${withWsScheme}/ws`;
+  }
+
+  if (/^https?:\/\//i.test(apiBaseUrl)) {
+    const origin = apiBaseUrl.replace(/\/api$/i, '');
+    return `${origin.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://')}/ws`;
+  }
+
+  return `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
+}
+
+export const WS_BASE_URL = normalizeWsBaseUrl(import.meta.env.VITE_WS_URL, API_BASE_URL);
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
