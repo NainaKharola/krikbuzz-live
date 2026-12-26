@@ -38,6 +38,14 @@ export function normalizeWsBaseUrl(rawWsUrl, apiBaseUrl = '/api') {
 
 export const WS_BASE_URL = normalizeWsBaseUrl(import.meta.env.VITE_WS_URL, API_BASE_URL);
 
+// Temporary safe diagnostic (public URLs only, never secrets) to verify the deployed bundle config.
+if (typeof window !== 'undefined') {
+  console.info('[Krikbuzz API] resolved config', {
+    apiBaseUrl: API_BASE_URL,
+    wsBaseUrl: WS_BASE_URL,
+  });
+}
+
 export const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 12000,
