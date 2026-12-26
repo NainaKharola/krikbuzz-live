@@ -88,7 +88,38 @@ describe('Krikbuzz Live API & WebSocket Integration', () => {
     assert.deepEqual(res.body, { status: 'ok' });
   });
 
-  it('POST /api/auth/signup hashes password and NEVER grants admin role from body', async () => {
+  it('POST /api/auth/signup validates input, hashes password, and NEVER grants admin role from body', async () => {
+    // Missing /api prefix must return 404 (no duplicate unprefixed routes)
+    const wrongPrefix = await request(baseUrl).post('/auth/signup').send({
+      email: 'fan1@test.com',
+      password: 'password123',
+      name: 'Fan One',
+    });
+    assert.equal(wrongPrefix.status, 404);
+    assert.equal(wrongPrefix.body.error.code, 'ROUTE_NOT_FOUND');
+
+    // Invalid input rejected with 400
+    const badEmail = await request(baseUrl).post('/api/auth/signup').send({
+      email: 'not-an-email',
+      password: 'password123',
+      name: 'Fan One',
+    });
+    assert.equal(badEmail.status, 400);
+
+    const shortPassword = await request(baseUrl).post('/api/auth/signup').send({
+      email: 'shortpw@test.com',
+      password: '123',
+      name: 'Fan Short',
+    });
+    assert.equal(shortPassword.status, 400);
+
+    const shortName = await request(baseUrl).post('/api/auth/signup').send({
+      email: 'shortname@test.com',
+      password: 'password123',
+      name: 'A',
+    });
+    assert.equal(shortName.status, 400);
+
     const res = await request(baseUrl).post('/api/auth/signup').send({
       email: 'fan1@test.com',
       password: 'password123',
@@ -126,12 +157,31 @@ describe('Krikbuzz Live API & WebSocket Integration', () => {
     fan2Token = f2.body.token;
   });
 
-  it('POST /api/auth/login validates credentials and returns JWT', async () => {
+  it('POST /api/auth/login and GET /api/auth/me authenticate users accurately', async () => {
     const bad = await request(baseUrl).post('/api/auth/login').send({
       email: 'fan1@test.com',
       password: 'wrong-password',
     });
     assert.equal(bad.status, 401);
+
+    const fanLogin = await request(baseUrl).post('/api/auth/login').send({
+      email: 'fan1@test.com',
+      password: 'password123',
+    });
+    assert.equal(fanLogin.status, 200);
+    assert.ok(fanLogin.body.token);
+    assert.equal(fanLogin.body.user.role, 'fan');
+    assert.equal(fanLogin.body.user.password_hash, undefined);
+
+    const meUnauth = await request(baseUrl).get('/api/auth/me');
+    assert.equal(meUnauth.status, 401);
+
+    const meRes = await request(baseUrl)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${fanLogin.body.token}`);
+    assert.equal(meRes.status, 200);
+    assert.equal(meRes.body.user.email, 'fan1@test.com');
+    assert.equal(meRes.body.user.role, 'fan');
 
     const adminLogin = await request(baseUrl).post('/api/auth/login').send({
       email: 'admin@krikbuzz.test',

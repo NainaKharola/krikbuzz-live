@@ -1,7 +1,18 @@
 import axios from 'axios';
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || '/api';
+/**
+ * Ensures the API base URL always ends with `/api` (without duplicating `/api/api`)
+ * so requests like `/auth/signup`, `/auth/login`, `/auth/me`, and `/matches/...`
+ * always match the Express backend mounted at `/api`.
+ */
+export function normalizeApiBaseUrl(rawUrl) {
+  const cleaned = String(rawUrl || '').trim().replace(/\/+$/, '');
+  if (!cleaned) return '/api';
+  if (cleaned === '/api' || cleaned.endsWith('/api')) return cleaned;
+  return `${cleaned}/api`;
+}
+
+const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_URL);
 
 export const WS_BASE_URL =
   import.meta.env.VITE_WS_URL ||

@@ -1,4 +1,4 @@
-import { query } from '../config/db.js';
+import { query, withTransaction } from '../config/db.js';
 import { AppError } from '../utils/errors.js';
 import {
   VALID_BUCKETS,
@@ -44,26 +44,32 @@ export async function submitPrediction({ matchId, userId, innings, over, bucket 
     );
   }
 
-  const matchRes = await query('SELECT * FROM matches WHERE id = $1', [matchId]);
-  if (matchRes.rowCount === 0) {
-    throw new AppError(`Match '${matchId}' not found.`, 404, 'MATCH_NOT_FOUND');
-  }
-  const match = matchRes.rows[0];
-
-  const lockState = isOverLockedForPrediction(match, innings, over);
-  if (lockState.locked) {
-    throw new AppError(lockState.reason, 409, 'PREDICTION_LOCKED');
-  }
-
   try {
-    const insertRes = await query(
-      `INSERT INTO predictions (match_id, user_id, cycle_number, innings, over_number, bucket, status)
-       VALUES ($1, $2, $3, $4, $5, $6, 'pending')
-       RETURNING id, match_id, user_id, cycle_number, innings, over_number, bucket,
-                 status, actual_runs, actual_bucket, points_awarded, created_at, scored_at`,
-      [matchId, userId, match.cycle_number, innings, over, bucket]
-    );
-    return insertRes.rows[0];
+    return await withTransaction(async (client) => {
+      // Lock the match row (FOR SHARE) so a prediction cannot race past an over-start commit.
+      const matchRes = await client.query(
+        'SELECT * FROM matches WHERE id = $1 FOR SHARE',
+        [matchId]
+      );
+      if (matchRes.rowCount === 0) {
+        throw new AppError(`Match '${matchId}' not found.`, 404, 'MATCH_NOT_FOUND');
+      }
+      const match = matchRes.rows[0];
+
+      const lockState = isOverLockedForPrediction(match, innings, over);
+      if (lockState.locked) {
+        throw new AppError(lockState.reason, 409, 'PREDICTION_LOCKED');
+      }
+
+      const insertRes = await client.query(
+        `INSERT INTO predictions (match_id, user_id, cycle_number, innings, over_number, bucket, status)
+         VALUES ($1, $2, $3, $4, $5, $6, 'pending')
+         RETURNING id, match_id, user_id, cycle_number, innings, over_number, bucket,
+                   status, actual_runs, actual_bucket, points_awarded, created_at, scored_at`,
+        [matchId, userId, match.cycle_number, innings, over, bucket]
+      );
+      return insertRes.rows[0];
+    });
   } catch (err) {
     // PostgreSQL unique violation (uq_predictions_user_over)
     if (err.code === '23505') {
