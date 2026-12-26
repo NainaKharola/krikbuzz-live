@@ -59,11 +59,14 @@ export async function generateBallCommentary(ball) {
     ball: ball.ball_number ?? ball.ballNumber,
     batter: ball.batter,
     bowler: ball.bowler,
+    deliveryType: ball.delivery_type ?? ball.deliveryType ?? null,
     runsOffBat: ball.runs_scored ?? ball.runsScored ?? 0,
     extras: ball.extras ?? 0,
     extraType: ball.extra_type ?? ball.extraType ?? 'none',
+    totalRuns: ball.total_runs ?? ball.totalRuns ?? 0,
     wicket: Boolean(ball.wicket),
     wicketType: ball.wicket_type ?? ball.wicketType ?? null,
+    wicketPlayer: ball.wicket_player ?? ball.wicketPlayer ?? null,
     legalDelivery: Boolean(ball.legal_delivery ?? ball.legalDelivery),
   };
 
@@ -79,9 +82,24 @@ export async function generateBallCommentary(ball) {
     return { commentary: fallback, source: 'fallback' };
   }
 
+  const normalized = aiLine
+    .replace(/\s+/g, ' ')
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .trim();
+
+  if (!normalized) {
+    return { commentary: fallback, source: 'fallback' };
+  }
+
+  // Enforce a single concise line (max 220 chars) without cutting player initials like "R. Sharma"
+  const sentenceEnd = normalized.search(/(?<!\b[A-Z])[.!?](?:\s|$)/);
+  const firstSentence =
+    sentenceEnd >= 0 ? normalized.slice(0, sentenceEnd + 1) : normalized;
+  const finalLine = firstSentence.slice(0, 220).trim();
+
   return {
-    commentary: aiLine.replace(/\s+/g, ' ').slice(0, 220),
-    source: 'ai',
+    commentary: finalLine || fallback,
+    source: finalLine ? 'ai' : 'fallback',
   };
 }
 

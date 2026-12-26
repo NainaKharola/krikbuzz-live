@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { env } from '../../src/config/env.js';
 import { runFallbackModeration, moderateChatMessage } from '../../src/ai/moderation.js';
 import { buildFallbackCommentary } from '../../src/ai/commentary.js';
 import { buildDeterministicAnswer } from '../../src/ai/askTheMatch.js';
@@ -22,9 +23,15 @@ test('fallback moderation blocks abusive language, threats, spam, and URLs', () 
 });
 
 test('moderateChatMessage honestly reports fallback source when AI is unconfigured', async () => {
-  const res = await moderateChatMessage('Great bowling spell!');
-  assert.equal(res.allowed, true);
-  assert.equal(res.source, 'fallback');
+  const prevProvider = env.aiProvider;
+  env.aiProvider = 'none';
+  try {
+    const res = await moderateChatMessage('Great bowling spell!');
+    assert.equal(res.allowed, true);
+    assert.equal(res.source, 'fallback');
+  } finally {
+    env.aiProvider = prevProvider;
+  }
 });
 
 test('buildFallbackCommentary describes only delivery fields accurately', () => {

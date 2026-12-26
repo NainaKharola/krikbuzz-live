@@ -43,12 +43,12 @@ export const env = {
   simulatorLoopPauseMs: parseIntEnv(process.env.SIMULATOR_LOOP_PAUSE_MS, 6000),
 
   // AI provider: 'groq' | 'gemini' | 'none'
-  aiProvider: (process.env.AI_PROVIDER || 'none').toLowerCase(),
+  aiProvider: (process.env.AI_PROVIDER || 'none').trim().toLowerCase(),
   aiTimeoutMs: Math.max(1000, parseIntEnv(process.env.AI_TIMEOUT_MS, 6000)),
-  groqApiKey: process.env.GROQ_API_KEY || '',
-  groqModel: process.env.GROQ_MODEL || 'llama-3.1-8b-instant',
-  geminiApiKey: process.env.GEMINI_API_KEY || '',
-  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+  groqApiKey: (process.env.GROQ_API_KEY || '').trim(),
+  groqModel: (process.env.GROQ_MODEL || 'openai/gpt-oss-20b').trim(),
+  geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),
+  geminiModel: (process.env.GEMINI_MODEL || 'gemini-2.0-flash').trim(),
 
   // Chat rate limit: 5 messages per 10 seconds per user
   chatRateLimitMax: parseIntEnv(process.env.CHAT_RATE_LIMIT_MAX, 5),

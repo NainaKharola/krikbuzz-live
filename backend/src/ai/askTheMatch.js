@@ -110,8 +110,8 @@ export async function fetchGroundedMatchFacts(matchId) {
     },
     topScorer: allBatters[0] || null,
     topBowler: allBowlers[0] || null,
-    batters: allBatters.slice(0, 8),
-    bowlers: allBowlers.slice(0, 8),
+    batters: allBatters,
+    bowlers: allBowlers,
   };
 }
 
@@ -218,7 +218,7 @@ export async function answerMatchQuestion(matchId, question) {
     ].join('\n'),
     userPrompt: `Question: ${cleanedQuestion}\n\nVerified PostgreSQL Match Facts:\n${JSON.stringify(facts)}`,
     temperature: 0,
-    maxTokens: 140,
+    maxTokens: 200,
   });
 
   if (!aiAnswer) {

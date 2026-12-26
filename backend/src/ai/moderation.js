@@ -61,7 +61,8 @@ export async function moderateChatMessage(text) {
       'You are a strict content moderator for a live cricket fan chat. Reply ONLY with JSON: {"allowed":true,"reason":""} or {"allowed":false,"reason":"short reason"}. Block harassment, slurs, profanity, threats, hate speech, sexual content, and spam. Allow friendly sports banter and cheering.',
     userPrompt: `Moderate this fan message: ${JSON.stringify(String(text))}`,
     temperature: 0,
-    maxTokens: 60,
+    maxTokens: 80,
+    responseFormat: { type: 'json_object' },
   });
 
   if (!aiResponse) {

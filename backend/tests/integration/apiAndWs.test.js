@@ -10,6 +10,7 @@ import request from 'supertest';
 import WebSocket from 'ws';
 
 import { createApp } from '../../src/app.js';
+import { env } from '../../src/config/env.js';
 import { setPool } from '../../src/config/db.js';
 import { attachWebSocketServer, closeWebSocketServer } from '../../src/websocket/wsHub.js';
 import { resetChatRateLimiter } from '../../src/services/chatService.js';
@@ -48,8 +49,11 @@ describe('Krikbuzz Live API & WebSocket Integration', () => {
   let fanToken;
   let fan2Token;
   let adminToken;
+  let prevAiProvider;
 
   before(async () => {
+    prevAiProvider = env.aiProvider;
+    env.aiProvider = 'none';
     mockPool = createInMemoryPgPool();
     // Bootstrap admin directly into DB (never via public signup)
     mockPool.__seedAdmin({
@@ -72,6 +76,7 @@ describe('Krikbuzz Live API & WebSocket Integration', () => {
   });
 
   after(async () => {
+    env.aiProvider = prevAiProvider;
     closeWebSocketServer();
     await new Promise((resolve) => server.close(resolve));
     setPool(null);

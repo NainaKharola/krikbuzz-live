@@ -120,10 +120,10 @@ Key **backend** variables (`backend/.env`):
 | `ADMIN_EMAIL` | Optional env-bootstrapped admin email | empty |
 | `ADMIN_PASSWORD` | Optional env-bootstrapped admin password | empty |
 | `SIMULATOR_ENABLED` | Run always-live demo simulator | `true` |
-| `SIMULATOR_INTERVAL_MS` | Milliseconds between deliveries | `3000` |
+| `SIMULATOR_INTERVAL_MS` | Milliseconds between deliveries | `2800` |
 | `AI_PROVIDER` | `groq`, `gemini`, or `none` | `none` |
 | `AI_TIMEOUT_MS` | Timeout for AI API calls | `6000` |
-| `GROQ_API_KEY` / `GROQ_MODEL` | Groq API credentials & model | `llama-3.1-8b-instant` |
+| `GROQ_API_KEY` / `GROQ_MODEL` | Groq API credentials & model (backend-only, never expose to frontend) | `openai/gpt-oss-20b` |
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | Gemini API credentials & model | `gemini-2.0-flash` |
 | `CHAT_RATE_LIMIT_MAX` | Max chat messages per window | `5` |
 | `CHAT_RATE_LIMIT_WINDOW_MS` | Chat rate-limit window in ms | `10000` |
@@ -217,7 +217,19 @@ npm run build --prefix frontend
 1. Push this repository to GitHub.
 2. Create a new **Web Service** on [Render](https://render.com) (or import `render.yaml`).
 3. Root directory: `backend`, Build: `npm install`, Start: `npm start`.
-4. Set environment variables: `DATABASE_URL`, `DATABASE_SSL=true`, `JWT_SECRET`, `CLIENT_ORIGIN=https://<your-vercel-app>.vercel.app`, and optionally `AI_PROVIDER` + API key and `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+4. Set environment variables: `DATABASE_URL`, `DATABASE_SSL=true`, `JWT_SECRET`, `CLIENT_ORIGIN=https://<your-vercel-app>.vercel.app`, and optionally `AI_PROVIDER=groq`, `GROQ_API_KEY` (secret, backend-only), `GROQ_MODEL=openai/gpt-oss-20b`, `AI_TIMEOUT_MS=6000`, and `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+
+### AI Behavior: Real AI vs Deterministic Fallback
+
+When `AI_PROVIDER=groq` and a valid `GROQ_API_KEY` is configured on Render (never in `frontend/`):
+
+| Feature | With Groq Configured & Healthy | On Missing/Invalid Key, Timeout, or HTTP 429 |
+| --- | --- | --- |
+| **Ball Commentary** | Runs asynchronously after DB commit & WS broadcast; updates Postgres and emits `commentary_update` (`commentary_source: "ai"`). Uses `reasoning_effort: "low"` and `include_reasoning: false` for `openai/gpt-oss-20b`. | Deterministic fact-only line (`commentary_source: "fallback"`). Simulator and WS stream are never blocked. |
+| **Ask the Match** | Runs SQL aggregation first, then formats answer strictly from retrieved facts (`source: "ai"`). Out-of-scope questions are refused before calling Groq. | Deterministic SQL-grounded answer (`source: "database"`). |
+| **Chat Moderation** | Pre-screens obvious abuse/URLs/spam locally (`source: "fallback"`), then calls Groq JSON mode (`response_format: { type: "json_object" }`) before saving (`moderation_source: "ai"`, blocks with HTTP `422`). Rate limit (`5 / 10s / user`, HTTP `429`) runs first. | Uses documented blocklist (`moderation_source: "fallback"`). Never reports `ai` when the provider failed. |
+
+On HTTP `429`, `aiProvider.js` enters a bounded cooldown (honoring `Retry-After` up to 60s, default 10s) so the live simulator never hammers Groq while rate-limited.
 
 ### 3. Frontend — Vercel
 1. Import the repository on [Vercel](https://vercel.com) with Root Directory `frontend`.
