@@ -4,7 +4,7 @@ import { logger } from '../utils/logger.js';
 
 /**
  * Single-instance live match simulator.
- * Generates one realistic delivery every SIMULATOR_INTERVAL_MS (default: 3000ms)
+ * Generates one realistic delivery every SIMULATOR_INTERVAL_MS (default: 2800ms)
  * and loops forever on the demo match. Uses an explicit `running` guard and
  * `tickInFlight` flag so overlapping timers or duplicate simulators cannot start.
  */
@@ -32,8 +32,10 @@ class MatchSimulator {
           return;
         }
 
+        const tickStartedAt = Date.now();
         this.tickInFlight = true;
         let nextDelay = intervalMs;
+        let cycleCompleted = false;
         try {
           const result = await simulateNextBall(matchId);
           logger.debug(`Simulated ball #${result.ball.seq}`, {
@@ -43,13 +45,16 @@ class MatchSimulator {
             runs: result.ball.total_runs,
           });
           if (result.cycleCompleted) {
+            cycleCompleted = true;
             nextDelay = Math.max(intervalMs, env.simulatorLoopPauseMs);
           }
         } catch (err) {
           logger.error('Simulator tick failed', { matchId, message: err.message });
         } finally {
           this.tickInFlight = false;
-          scheduleNext(nextDelay);
+          const elapsed = Date.now() - tickStartedAt;
+          const adjustedDelay = cycleCompleted ? nextDelay : Math.max(0, nextDelay - elapsed);
+          scheduleNext(adjustedDelay);
         }
       }, delayMs);
     };

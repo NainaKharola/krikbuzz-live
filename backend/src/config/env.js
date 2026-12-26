@@ -38,7 +38,7 @@ export const env = {
 
   // Simulator
   simulatorEnabled: parseBoolEnv(process.env.SIMULATOR_ENABLED, true),
-  simulatorIntervalMs: Math.max(1000, parseIntEnv(process.env.SIMULATOR_INTERVAL_MS, 3000)),
+  simulatorIntervalMs: Math.max(1000, parseIntEnv(process.env.SIMULATOR_INTERVAL_MS, 2800)),
   simulatorDemoMatchId: process.env.SIMULATOR_DEMO_MATCH_ID || 'demo',
   simulatorLoopPauseMs: parseIntEnv(process.env.SIMULATOR_LOOP_PAUSE_MS, 6000),
 
